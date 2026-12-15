@@ -67,6 +67,8 @@ interface IAnchoring {
 
     function addRecord(Record calldata record) external returns (uint64 recordId);
 
+    /// @notice Sets the status of any version, not only the latest. An admin or editor can change it
+    ///         again at any time, so read its history from the `UpdateRecordStatus` events.
     function updateRecordStatus(uint64 registryId, uint64 recordId, uint64 index, string calldata status) external;
 
     /// @notice With no filter a page can end short or empty with `nextKey` set: send it back, with
