@@ -18,6 +18,9 @@ its runtime holds the address: anywhere else it answers direct calls and no upgr
 `anchoring.init.bin` is the build Tempo pins at T12, so it stays as it is whatever `src/` becomes.
 `upgrade.init.bin` is this source's build, which the owner deploys and upgrades to.
 
+A compact registry (`setCompact`) keeps one storage word a record and emits the rest, so its
+`records` are read in full only from a tempo node run with `--anchoring.content-index`.
+
 An upgrade must leave every entry of `layout/anchoring.json` where it is: `upgradeToAndCall`
 checks only that the new code is UUPS, and `make layout-check` fails on any code change.
 

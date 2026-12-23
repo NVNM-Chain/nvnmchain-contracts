@@ -111,6 +111,7 @@ contract AnchoringQueriesTest is AnchoringFixture {
             _add(_registry(), "shared");
         }
         bytes memory page = abi.encodeCall(anchoring.records, (0, "shared", 0, 0, _page(0, 1)));
+        _gas(page); // which alone meets `SERVED` cold
         uint256 few = _gas(page);
         for (uint256 i = 0; i < 300; i++) {
             _add(_registry(), "shared");

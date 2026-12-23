@@ -12,6 +12,8 @@ contract CompactTest is AnchoringFixture {
     uint256 internal constant COMPACT_NEXT = 12;
     uint256 internal constant COMPACT_RECORD = 13;
 
+    address internal constant SERVED = address(uint160(uint256(keccak256("nvnm.anchoring.served"))));
+
     string internal constant CITE = "1 C.C.A. 144";
     string internal constant OTHER = "1 C.C.A. 326";
     string internal constant ELSEWHERE = "compact registry: read the latest by checksum, the rest from RecordData";
@@ -140,6 +142,32 @@ contract CompactTest is AnchoringFixture {
         assertEq(all[0].registryId, plain);
     }
 
+    /// The node's precompile, as calls the test answers for it.
+    function test_a_node_answers_in_its_place() public {
+        _add(compact, CITE);
+        _add(plain, CITE);
+        IAnchoring.Record[] memory full = new IAnchoring.Record[](1);
+        full[0] = _record(compact, CITE);
+        IAnchoring.PageResponse memory page;
+        bytes memory answer = abi.encode(full, page);
+
+        // By id, and for a checksum across registries, which compact ones may hold too.
+        vm.mockCall(SERVED, _call(compact, "", 1), answer);
+        assertEq(_find(compact, "", 1, 0)[0].metadata, full[0].metadata);
+        vm.mockCall(SERVED, _call(0, CITE, 0), answer);
+        assertEq(_find(0, CITE, 0, 0)[0].registryId, compact);
+
+        vm.mockCallRevert(
+            SERVED, _call(compact, "", 9), abi.encodeWithSignature("Error(string)", "record does not exist")
+        );
+        vm.expectRevert("record does not exist");
+        _find(compact, "", 9, 0);
+
+        // An ordinary registry's call is not offered.
+        vm.mockCallRevert(SERVED, _call(plain, "", 1), "offered");
+        assertEq(_find(plain, "", 1, 0)[0].registryId, plain);
+    }
+
     /// A status is the event alone, so it creates no slot.
     function test_a_registry_role_sets_a_compact_record_status() public {
         _add(compact, CITE);
@@ -221,6 +249,10 @@ contract CompactTest is AnchoringFixture {
         returns (IAnchoring.Record[] memory got)
     {
         (got,) = anchoring.records(registryId, checksum, recordId, index, _page(0, 0));
+    }
+
+    function _call(uint64 registryId, string memory checksum, uint64 recordId) private pure returns (bytes memory) {
+        return abi.encodeCall(IAnchoring.records, (registryId, checksum, recordId, 0, _page(0, 0)));
     }
 
     function _contentHash(IAnchoring.Record memory record) private pure returns (bytes16) {

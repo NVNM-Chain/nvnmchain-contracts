@@ -19,7 +19,8 @@ import {UUPSUpgradeable} from "solady/utils/UUPSUpgradeable.sol";
 ///      anchored it, an unfiltered record page that reads at most `MAX_PAGE_LIMIT` registries
 ///      and hands back a cursor, and no EOA gate: the one the precompile had closed an IBC
 ///      callback path this chain lacks.
-///      A registry its admin made compact keeps one word a record and the rest in `RecordData`.
+///      A registry its admin made compact keeps one word a record and the rest in `RecordData`,
+///      which a node that indexes it answers `records` from.
 ///      The storage layout is the migration's interface; `test/StorageLayout.t.sol` pins it.
 ///      It runs behind an ERC-1967 proxy at `0x…0a00`, which the owner upgrades; called at its
 ///      own address it answers nothing but `proxiableUUID`.
@@ -43,9 +44,14 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
     /// would get the first page back and could not tell.
     string internal constant OFFSET_ONLY = "pagination key not supported; page by offset";
 
-    /// What a compact registry answers any read but its latest version by checksum.
+    /// What a compact registry answers any read but its latest version by checksum, where no
+    /// node serves it.
     string internal constant COMPACT_BY_CHECKSUM =
         "compact registry: read the latest by checksum, the rest from RecordData";
+
+    /// Where a node that indexes `RecordData` answers `records`, in a call it runs itself: the
+    /// last 20 bytes of `keccak256("nvnm.anchoring.served")`, so no code can be put there.
+    address internal constant SERVED = 0x9AD0B44AEdDEc255D358CCa39eb620D47537cCBd;
 
     /// `types.RegistryNameMatchMode`: 0/1 exact, 2 prefix, 3 suffix, 4 contains.
     uint8 internal constant MATCH_EXACT = 1;
@@ -364,6 +370,7 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
         );
 
         if (registryId != 0 && _compactNext[registryId] != 0) {
+            _served();
             // Its state is keyed by checksum alone: ids, pages and earlier versions are its events.
             require(recordId == 0 && bytes(checksum).length != 0, COMPACT_BY_CHECKSUM);
             recordsOut = new Record[](1);
@@ -395,6 +402,7 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
         }
         if (bytes(checksum).length != 0) {
             require(pagination.key.length == 0, OFFSET_ONLY);
+            _served(); // with the compact registries that hold it, which nothing here lists
             return (_pageOfChecksum(checksum, offset, limit), paginationOut);
         }
         require(
@@ -658,6 +666,16 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
         }
         if (registryId <= registryCount) {
             page.nextKey = abi.encodePacked(registryId, skip);
+        }
+    }
+
+    /// Returns what `SERVED` answers this call, where it answers.
+    function _served() private view {
+        (bool ok, bytes memory answer) = SERVED.staticcall(msg.data);
+        if (answer.length == 0) return;
+        assembly ("memory-safe") {
+            if ok { return(add(answer, 0x20), mload(answer)) }
+            revert(add(answer, 0x20), mload(answer))
         }
     }
 
