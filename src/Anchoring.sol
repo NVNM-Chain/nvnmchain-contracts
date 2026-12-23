@@ -19,6 +19,7 @@ import {UUPSUpgradeable} from "solady/utils/UUPSUpgradeable.sol";
 ///      anchored it, an unfiltered record page that reads at most `MAX_PAGE_LIMIT` registries
 ///      and hands back a cursor, and no EOA gate: the one the precompile had closed an IBC
 ///      callback path this chain lacks.
+///      A registry its admin made compact keeps one word a record and the rest in `RecordData`.
 ///      The storage layout is the migration's interface; `test/StorageLayout.t.sol` pins it.
 ///      It runs behind an ERC-1967 proxy at `0x…0a00`, which the owner upgrades; called at its
 ///      own address it answers nothing but `proxiableUUID`.
@@ -42,12 +43,31 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
     /// would get the first page back and could not tell.
     string internal constant OFFSET_ONLY = "pagination key not supported; page by offset";
 
+    /// What a compact registry answers any read but its latest version by checksum.
+    string internal constant COMPACT_BY_CHECKSUM =
+        "compact registry: read the latest by checksum, the rest from RecordData";
+
     /// `types.RegistryNameMatchMode`: 0/1 exact, 2 prefix, 3 suffix, 4 contains.
     uint8 internal constant MATCH_EXACT = 1;
     uint8 internal constant MATCH_MAX = 4;
 
     /// ERC-173's, which the precompile did not have.
     event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);
+
+    event SetCompact(address indexed caller, uint64 registryId);
+
+    /// A compact record's content, which `CompactRecord.contentHash` commits to.
+    event RecordData(
+        uint64 indexed registryId,
+        bytes32 indexed checksumHash,
+        uint64 indexed recordId,
+        uint64 index,
+        string checksum,
+        string uri,
+        string checksumAlgo,
+        string metadata,
+        string status
+    );
 
     /// Where the admin used to be stored. The migration still writes it and nothing reads it, so
     /// `_registryCount` keeps the offset the dump and the explorer expect.
@@ -75,6 +95,21 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
     /// The module's admin, who may grant a registry admin without holding the role. Genesis or a
     /// fork names the first, in a slot past every one the migration writes.
     address internal _owner;
+
+    /// The id a compact registry gives its next record, zero for any other registry. A compact
+    /// one leaves `_recordCount` at zero, so the pages over every registry pass it unread.
+    mapping(uint64 => uint64) internal _compactNext;
+
+    /// A compact record's latest version, in one word, and the block its `RecordData` is in.
+    struct CompactRecord {
+        uint40 recordId;
+        uint16 index;
+        uint32 timestamp;
+        uint40 blockNumber;
+        bytes16 contentHash; // the first 16 bytes of `keccak256(abi.encode(uri, checksumAlgo, metadata, status))`
+    }
+
+    mapping(uint64 => mapping(string => CompactRecord)) internal _compactRecord;
 
     modifier onlyOwner() {
         require(msg.sender == _owner, "sender not the owner");
@@ -123,6 +158,7 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
         uint64 registryId = record.registryId;
         require(_registries[registryId].id != 0, "registry does not exist");
         _checkPermission(msg.sender, registryId, record.checksum);
+        if (_compactNext[registryId] != 0) return _addCompact(registryId, record);
 
         recordId = _recordIdByChecksum[registryId][record.checksum];
         if (recordId == 0) {
@@ -154,9 +190,61 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
         emit AddRecord(msg.sender, registryId, recordId, index, record.checksum);
     }
 
+    /// Makes a registry without records compact, for good: a registry holds one kind of record.
+    function setCompact(uint64 registryId) external onlyProxy {
+        require(_registries[registryId].id != 0, "registry does not exist");
+        require(hasRole(Roles.forRegistry(registryId, Roles.ADMIN), msg.sender), "unauthorized");
+        require(_recordCount[registryId] == 0, "registry has records");
+        require(_compactNext[registryId] == 0, "registry is compact");
+        _compactNext[registryId] = 1;
+
+        emit SetCompact(msg.sender, registryId);
+    }
+
+    /// `addRecord` in a compact registry: the record's word written, its content emitted.
+    function _addCompact(uint64 registryId, Record calldata record) private returns (uint64 recordId) {
+        CompactRecord storage held = _compactRecord[registryId][record.checksum];
+        recordId = held.recordId;
+        if (recordId == 0) {
+            recordId = _compactNext[registryId];
+            _compactNext[registryId] = recordId + 1;
+        }
+        uint64 index = uint64(held.index) + 1;
+        require(index <= type(uint16).max && recordId <= type(uint40).max, "compact record is full");
+
+        bytes32 content = keccak256(abi.encode(record.uri, record.checksumAlgo, record.metadata, record.status));
+        // forge-lint: disable-start(unsafe-typecast)
+        held.recordId = uint40(recordId);
+        held.index = uint16(index);
+        held.timestamp = uint32(block.timestamp);
+        held.blockNumber = uint40(block.number);
+        held.contentHash = bytes16(content);
+        // forge-lint: disable-end(unsafe-typecast)
+
+        emit AddRecord(msg.sender, registryId, recordId, index, record.checksum);
+        _emitRecordData(registryId, recordId, index, record);
+    }
+
+    /// Apart from `_addCompact`, whose stack has no room for nine arguments.
+    function _emitRecordData(uint64 registryId, uint64 recordId, uint64 index, Record calldata record) private {
+        emit RecordData(
+            registryId,
+            keccak256(bytes(record.checksum)),
+            recordId,
+            index,
+            record.checksum,
+            record.uri,
+            record.checksumAlgo,
+            record.metadata,
+            record.status
+        );
+    }
+
     /// @inheritdoc IAnchoring
     /// @dev `keeper.UpdateRecordStatus`, checked against the stored checksum so a record role
-    ///      reaches every version.
+    ///      reaches every version. A compact registry's state does not say which checksum an id
+    ///      is, so only a registry role reaches its records, and an index past a record's latest
+    ///      version changes nothing.
     function updateRecordStatus(uint64 registryId, uint64 recordId, uint64 index, string calldata status)
         external
         onlyProxy
@@ -167,10 +255,16 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
         require(registryId != 0, "registry ID cannot be zero");
         require(index != 0, "index cannot be zero");
 
-        Record storage stored = _records[registryId][recordId][index];
-        require(stored.index != 0, "record does not exist");
-        _checkPermission(msg.sender, registryId, stored.checksum);
-        stored.status = status;
+        uint64 next = _compactNext[registryId];
+        if (next != 0) {
+            require(recordId < next, "record does not exist");
+            _checkPermission(msg.sender, registryId, "");
+        } else {
+            Record storage stored = _records[registryId][recordId][index];
+            require(stored.index != 0, "record does not exist");
+            _checkPermission(msg.sender, registryId, stored.checksum);
+            stored.status = status;
+        }
 
         emit UpdateRecordStatus(msg.sender, registryId, recordId, index, status);
     }
@@ -242,6 +336,17 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
         return _owner;
     }
 
+    /// A compact record's latest version; zeros for a checksum without one.
+    function compactRecord(uint64 registryId, string calldata checksum)
+        external
+        view
+        onlyProxy
+        returns (uint40 recordId, uint16 index, uint32 timestamp, uint40 blockNumber, bytes16 contentHash)
+    {
+        CompactRecord storage held = _compactRecord[registryId][checksum];
+        return (held.recordId, held.index, held.timestamp, held.blockNumber, held.contentHash);
+    }
+
     /// @inheritdoc IAnchoring
     /// @dev `queryServer.Records`: its five shapes, in its order. Record ids are `1..count`, so
     ///      a page skips by arithmetic rather than by walking.
@@ -257,6 +362,14 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
             index == 0 || (registryId != 0 && (recordId != 0 || bytes(checksum).length != 0)),
             "index requires registry_id and either record_id or checksum"
         );
+
+        if (registryId != 0 && _compactNext[registryId] != 0) {
+            // Its state is keyed by checksum alone: ids, pages and earlier versions are its events.
+            require(recordId == 0 && bytes(checksum).length != 0, COMPACT_BY_CHECKSUM);
+            recordsOut = new Record[](1);
+            recordsOut[0] = _loadCompact(registryId, checksum, index);
+            return (recordsOut, paginationOut);
+        }
 
         if (recordId == 0 && registryId != 0 && bytes(checksum).length != 0) {
             recordId = _recordIdByChecksum[registryId][checksum];
@@ -403,7 +516,10 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
         require(_registries[registryId].id != 0, "registry does not exist");
         recordScoped = _isRecordScoped(registryId, checksum);
         if (recordScoped) {
-            require(_recordIdByChecksum[registryId][checksum] != 0, "record does not exist in registry");
+            require(
+                _recordIdByChecksum[registryId][checksum] != 0 || _compactRecord[registryId][checksum].index != 0,
+                "record does not exist in registry"
+            );
         }
     }
 
@@ -543,6 +659,22 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
         if (registryId <= registryCount) {
             page.nextKey = abi.encodePacked(registryId, skip);
         }
+    }
+
+    function _loadCompact(uint64 registryId, string calldata checksum, uint64 index)
+        private
+        view
+        returns (Record memory record)
+    {
+        CompactRecord storage held = _compactRecord[registryId][checksum];
+        require(held.index != 0, "record does not exist");
+        require(index == 0 || index == held.index, COMPACT_BY_CHECKSUM);
+        record.checksum = checksum;
+        record.timestamp = GoTime.format(held.timestamp);
+        record.recordId = held.recordId;
+        record.index = held.index;
+        record.isLatest = true;
+        record.registryId = registryId;
     }
 
     function _load(uint64 registryId, uint64 recordId, uint64 index) private view returns (Record memory) {
