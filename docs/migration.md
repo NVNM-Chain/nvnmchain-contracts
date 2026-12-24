@@ -52,6 +52,8 @@ Once the owner upgrades to `layout/upgrade.init.bin`, records are no longer stor
 - **Reads.** `records` and `registriesByName` are gone, and a call to either reverts. Clients must
   read from an indexer before the upgrade. `registries` stays.
 - **Events.** `addRecord` emits `AddRecord` as before, then `RecordData` with the record's content.
+  `updateRecordStatus` emits `UpdateRecordStatus` as before, then `StatusChange`, which tells a
+  leaf from a status an earlier build set.
 - **Proofs.** Every record and status change from the upgrade on is a leaf of one Merkle Mountain
   Range. `mmrState` returns its leaf count, peaks and root, and an indexer builds the proofs from
   the events, starting at the block of the first leaf: slot 12 holds it above the leaf count. A

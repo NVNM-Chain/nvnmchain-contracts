@@ -54,5 +54,10 @@ contract SelectorsTest is Test {
             bytes32(0xe503b761f2b280b28df232e818b8bdf37230b1bdcf30a426293b648d14e325f7),
             "RecordData"
         );
+        assertEq(
+            IAnchoring.StatusChange.selector,
+            bytes32(0xabfd8c5d80f21378217504b86dbdb67765e2133ffcf8e3f91017021371176e68),
+            "StatusChange"
+        );
     }
 }

@@ -65,6 +65,8 @@ interface IAnchoring {
         string metadata,
         string status
     );
+    /// Follows the `UpdateRecordStatus` of a status change in the tree, with its number in the registry.
+    event StatusChange(uint64 indexed registryId, uint64 change);
     event GrantRole(address indexed caller, uint64 registryId, string checksum, address account, string role);
     event RevokeRole(address indexed caller, uint64 registryId, string checksum, address account, string role);
 
@@ -84,8 +86,9 @@ interface IAnchoring {
 
     /// @notice The Merkle Mountain Range over every record and status change since records left
     ///         storage: its `peaks` from the highest down, and the `root` over them.
-    /// @dev `MMR` has the hashing. Each `RecordData` and `UpdateRecordStatus` since then is a leaf,
-    ///      in log order, so the events alone prove any of them. A leaf commits to
+    /// @dev `MMR` has the hashing. Each `RecordData`, and each `UpdateRecordStatus` that a
+    ///      `StatusChange` follows, is a leaf, in log order, so the events alone prove any of them.
+    ///      A leaf commits to
     ///      `keccak256(abi.encode(bytes32("record"), registryId, recordId, caller, timestamp,
     ///      keccak256(abi.encode(checksum, uri, checksumAlgo, metadata, status))))` or
     ///      `keccak256(abi.encode(bytes32("status"), registryId, change, recordId, index, caller,

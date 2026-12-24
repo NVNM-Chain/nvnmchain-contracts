@@ -168,6 +168,7 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
         );
 
         emit UpdateRecordStatus(msg.sender, registryId, recordId, index, status);
+        emit StatusChange(registryId, change);
     }
 
     /// @inheritdoc IAnchoring

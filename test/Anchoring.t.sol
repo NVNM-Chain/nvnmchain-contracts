@@ -166,6 +166,9 @@ contract AnchoringTest is AnchoringFixture {
         for (uint64 recordId = 1; recordId <= 2; recordId++) {
             vm.expectEmit(address(anchoring));
             emit IAnchoring.UpdateRecordStatus(alice, id, recordId, 1, "Revoked");
+            // Numbered as they come, which here is the record's id.
+            vm.expectEmit(address(anchoring));
+            emit IAnchoring.StatusChange(id, recordId);
             _as(alice);
             anchoring.updateRecordStatus(id, recordId, 1, "Revoked");
         }

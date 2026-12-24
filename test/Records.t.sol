@@ -64,13 +64,11 @@ contract RecordsTest is AnchoringFixture, PinnedBuild {
     }
 
     /// The leaves the logs describe, as `IAnchoring.mmrState` documents them. The test's calls are
-    /// a second apart, so a leaf's place is its time, and a status change's number is its place
-    /// among its registry's.
+    /// a second apart, so a leaf's place is its time.
     function _commitments(Vm.Log[] memory logs) private pure returns (bytes32[] memory out) {
         out = new bytes32[](logs.length);
         uint256 n = 0;
         address caller;
-        uint64[3] memory changes;
         for (uint256 i = 0; i < logs.length; i++) {
             Vm.Log memory log = logs[i];
             if (log.topics[0] == IAnchoring.AddRecord.selector) {
@@ -80,18 +78,19 @@ contract RecordsTest is AnchoringFixture, PinnedBuild {
                 bytes32 content = keccak256(log.data);
                 out[n] = keccak256(abi.encode(bytes32("record"), log.topics[1], log.topics[3], caller, AT + n, content));
                 n++;
-            } else if (log.topics[0] == IAnchoring.UpdateRecordStatus.selector) {
-                caller = address(uint160(uint256(log.topics[1])));
-                (uint64 registryId, uint64 recordId, uint64 index, string memory status) =
-                    abi.decode(log.data, (uint64, uint64, uint64, string));
+            } else if (log.topics[0] == IAnchoring.StatusChange.selector) {
+                // It follows the `UpdateRecordStatus` it numbers.
+                Vm.Log memory set = logs[i - 1];
+                (, uint64 recordId, uint64 index, string memory status) =
+                    abi.decode(set.data, (uint64, uint64, uint64, string));
                 out[n] = keccak256(
                     abi.encode(
                         bytes32("status"),
-                        registryId,
-                        ++changes[registryId],
+                        log.topics[1],
+                        abi.decode(log.data, (uint64)),
                         recordId,
                         index,
-                        caller,
+                        set.topics[1],
                         AT + n,
                         keccak256(bytes(status))
                     )
