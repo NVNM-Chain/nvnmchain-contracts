@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 pragma solidity ^0.8.28;
 
+import {LibClone} from "solady/utils/LibClone.sol";
+import {Anchoring} from "../src/Anchoring.sol";
 import {Roles} from "../src/Roles.sol";
 import {AnchoringFixture} from "./support/AnchoringFixture.sol";
+import {PinnedBuild} from "./support/PinnedBuild.sol";
 
 /// Every slot derived by hand, the way the Go dump writer has to, and checked against real
-/// writes. The constants are `layout/anchoring.json`.
-contract StorageLayoutTest is AnchoringFixture {
+/// writes. The constants are `layout/anchoring.json`, but for the slots 6 to 10 of the records and
+/// lookups that only the pinned build writes: it writes here, and the upgrade to this source reads.
+contract StorageLayoutTest is AnchoringFixture, PinnedBuild {
     uint256 internal constant ROLE_ADMIN = 0;
     uint256 internal constant ROLE_MEMBERS = 1;
     uint256 internal constant ROLE_MEMBER_COUNT = 2;
@@ -19,6 +23,7 @@ contract StorageLayoutTest is AnchoringFixture {
     uint256 internal constant RECORD_ID_BY_CHECKSUM = 8;
     uint256 internal constant REGISTRIES_BY_CHECKSUM = 9;
     uint256 internal constant REGISTRIES_BY_NAME = 10;
+    uint256 internal constant TREE = 12; // the leaf count and the first leaf's block, then the peaks by height
 
     string internal constant CHECKSUM = "1 C.C.A. 144";
 
@@ -27,10 +32,19 @@ contract StorageLayoutTest is AnchoringFixture {
 
     function setUp() public override {
         super.setUp();
+        anchoring = Anchoring(LibClone.deployERC1967(_pinned()));
+        vm.store(address(anchoring), bytes32(OWNER_SLOT), bytes32(uint256(uint160(owner))));
         _as(alice);
         registryId = anchoring.addRegistry("us-ca1", "First Circuit", "{}");
         _as(alice);
         recordId = anchoring.addRecord(_record(registryId, CHECKSUM));
+        _upgrade();
+    }
+
+    function _upgrade() private {
+        address next = address(new Anchoring());
+        _as(owner);
+        anchoring.upgradeToAndCall(next, "");
     }
 
     /// 20 + 8 bytes: the migration writes an address low, the count sits above it. Nothing here
@@ -44,9 +58,21 @@ contract StorageLayoutTest is AnchoringFixture {
         assertEq(uint64(uint256(_at(FORMER_ADMIN)) >> 160), 1, "the count moved");
     }
 
-    /// The fixture wrote this slot, as genesis or a fork does.
-    function test_the_owner_is_the_last_slot() public view {
+    /// `setUp` wrote this slot, as genesis or a fork does.
+    function test_the_owner_is_past_the_migrations_slots() public view {
         assertEq(anchoring.owner(), owner);
+    }
+
+    function test_the_tree_is_a_count_and_a_peak_for_each_height() public {
+        for (uint256 i = 0; i < 3; i++) {
+            vm.roll(123 + i);
+            _as(alice);
+            anchoring.addRecord(_record(registryId, CHECKSUM));
+        }
+        (, bytes32[] memory peaks,) = anchoring.mmrState();
+        assertEq(uint256(_at(TREE)), 3 | 123 << 64);
+        assertEq(_at(TREE + 1 + 1), peaks[0], "leaves 0 and 1");
+        assertEq(_at(TREE + 1 + 0), peaks[1], "leaf 2");
     }
 
     /// `mapping(uint64 => Registry)`: six slots up from the hashed key.
@@ -89,12 +115,16 @@ contract StorageLayoutTest is AnchoringFixture {
 
     /// A `uint64[]`: length at the hashed slot, elements four to a word from its hash.
     function test_a_registry_id_list_packs_four_to_a_word() public {
+        address pinned = _pinned();
+        _as(owner);
+        anchoring.upgradeToAndCall(pinned, "");
         for (uint64 i = 0; i < 3; i++) {
             _as(alice);
             uint64 id = anchoring.addRegistry("us-ca1", "d", "{}");
             _as(alice);
             anchoring.addRecord(_record(id, CHECKSUM));
         }
+        _upgrade();
 
         uint256 lengthSlot = uint256(keccak256(abi.encodePacked(bytes(CHECKSUM), REGISTRIES_BY_CHECKSUM)));
         assertEq(uint256(_at(lengthSlot)), 4, "length lives at the hashed slot");

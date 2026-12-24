@@ -172,6 +172,29 @@
   },
   {
     "type": "function",
+    "name": "mmrState",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "leafCount",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "peaks",
+        "type": "bytes32[]",
+        "internalType": "bytes32[]"
+      },
+      {
+        "name": "root",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "owner",
     "inputs": [],
     "outputs": [
@@ -198,252 +221,12 @@
   },
   {
     "type": "function",
-    "name": "records",
-    "inputs": [
-      {
-        "name": "registryId",
-        "type": "uint64",
-        "internalType": "uint64"
-      },
-      {
-        "name": "checksum",
-        "type": "string",
-        "internalType": "string"
-      },
-      {
-        "name": "recordId",
-        "type": "uint64",
-        "internalType": "uint64"
-      },
-      {
-        "name": "index",
-        "type": "uint64",
-        "internalType": "uint64"
-      },
-      {
-        "name": "pagination",
-        "type": "tuple",
-        "internalType": "struct IAnchoring.PageRequest",
-        "components": [
-          {
-            "name": "key",
-            "type": "bytes",
-            "internalType": "bytes"
-          },
-          {
-            "name": "offset",
-            "type": "uint64",
-            "internalType": "uint64"
-          },
-          {
-            "name": "limit",
-            "type": "uint64",
-            "internalType": "uint64"
-          },
-          {
-            "name": "countTotal",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "reverse",
-            "type": "bool",
-            "internalType": "bool"
-          }
-        ]
-      }
-    ],
-    "outputs": [
-      {
-        "name": "recordsOut",
-        "type": "tuple[]",
-        "internalType": "struct IAnchoring.Record[]",
-        "components": [
-          {
-            "name": "uri",
-            "type": "string",
-            "internalType": "string"
-          },
-          {
-            "name": "checksum",
-            "type": "string",
-            "internalType": "string"
-          },
-          {
-            "name": "checksumAlgo",
-            "type": "string",
-            "internalType": "string"
-          },
-          {
-            "name": "metadata",
-            "type": "string",
-            "internalType": "string"
-          },
-          {
-            "name": "timestamp",
-            "type": "string",
-            "internalType": "string"
-          },
-          {
-            "name": "status",
-            "type": "string",
-            "internalType": "string"
-          },
-          {
-            "name": "recordId",
-            "type": "uint64",
-            "internalType": "uint64"
-          },
-          {
-            "name": "index",
-            "type": "uint64",
-            "internalType": "uint64"
-          },
-          {
-            "name": "isLatest",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "registryId",
-            "type": "uint64",
-            "internalType": "uint64"
-          }
-        ]
-      },
-      {
-        "name": "paginationOut",
-        "type": "tuple",
-        "internalType": "struct IAnchoring.PageResponse",
-        "components": [
-          {
-            "name": "nextKey",
-            "type": "bytes",
-            "internalType": "bytes"
-          },
-          {
-            "name": "total",
-            "type": "uint64",
-            "internalType": "uint64"
-          }
-        ]
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
     "name": "registries",
     "inputs": [
       {
         "name": "registryId",
         "type": "uint64",
         "internalType": "uint64"
-      },
-      {
-        "name": "pagination",
-        "type": "tuple",
-        "internalType": "struct IAnchoring.PageRequest",
-        "components": [
-          {
-            "name": "key",
-            "type": "bytes",
-            "internalType": "bytes"
-          },
-          {
-            "name": "offset",
-            "type": "uint64",
-            "internalType": "uint64"
-          },
-          {
-            "name": "limit",
-            "type": "uint64",
-            "internalType": "uint64"
-          },
-          {
-            "name": "countTotal",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "reverse",
-            "type": "bool",
-            "internalType": "bool"
-          }
-        ]
-      }
-    ],
-    "outputs": [
-      {
-        "name": "registriesOut",
-        "type": "tuple[]",
-        "internalType": "struct IAnchoring.Registry[]",
-        "components": [
-          {
-            "name": "id",
-            "type": "uint64",
-            "internalType": "uint64"
-          },
-          {
-            "name": "name",
-            "type": "string",
-            "internalType": "string"
-          },
-          {
-            "name": "description",
-            "type": "string",
-            "internalType": "string"
-          },
-          {
-            "name": "creator",
-            "type": "string",
-            "internalType": "string"
-          },
-          {
-            "name": "createdAt",
-            "type": "string",
-            "internalType": "string"
-          },
-          {
-            "name": "metadata",
-            "type": "string",
-            "internalType": "string"
-          }
-        ]
-      },
-      {
-        "name": "paginationOut",
-        "type": "tuple",
-        "internalType": "struct IAnchoring.PageResponse",
-        "components": [
-          {
-            "name": "nextKey",
-            "type": "bytes",
-            "internalType": "bytes"
-          },
-          {
-            "name": "total",
-            "type": "uint64",
-            "internalType": "uint64"
-          }
-        ]
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "registriesByName",
-    "inputs": [
-      {
-        "name": "name",
-        "type": "string",
-        "internalType": "string"
-      },
-      {
-        "name": "matchMode",
-        "type": "uint8",
-        "internalType": "uint8"
       },
       {
         "name": "pagination",
@@ -762,6 +545,61 @@
   },
   {
     "type": "event",
+    "name": "RecordData",
+    "inputs": [
+      {
+        "name": "registryId",
+        "type": "uint64",
+        "indexed": true,
+        "internalType": "uint64"
+      },
+      {
+        "name": "checksumHash",
+        "type": "bytes32",
+        "indexed": true,
+        "internalType": "bytes32"
+      },
+      {
+        "name": "recordId",
+        "type": "uint64",
+        "indexed": true,
+        "internalType": "uint64"
+      },
+      {
+        "name": "checksum",
+        "type": "string",
+        "indexed": false,
+        "internalType": "string"
+      },
+      {
+        "name": "uri",
+        "type": "string",
+        "indexed": false,
+        "internalType": "string"
+      },
+      {
+        "name": "checksumAlgo",
+        "type": "string",
+        "indexed": false,
+        "internalType": "string"
+      },
+      {
+        "name": "metadata",
+        "type": "string",
+        "indexed": false,
+        "internalType": "string"
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "indexed": false,
+        "internalType": "string"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "RevokeRole",
     "inputs": [
       {
@@ -793,6 +631,25 @@
         "type": "string",
         "indexed": false,
         "internalType": "string"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "StatusChange",
+    "inputs": [
+      {
+        "name": "registryId",
+        "type": "uint64",
+        "indexed": true,
+        "internalType": "uint64"
+      },
+      {
+        "name": "change",
+        "type": "uint64",
+        "indexed": false,
+        "internalType": "uint64"
       }
     ],
     "anonymous": false

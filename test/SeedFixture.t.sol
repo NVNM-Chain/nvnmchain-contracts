@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 pragma solidity ^0.8.28;
 
-import {Test} from "forge-std/Test.sol";
 import {LibClone} from "solady/utils/LibClone.sol";
 import {Anchoring} from "../src/Anchoring.sol";
 import {IAnchoring} from "../src/IAnchoring.sol";
+import {PinnedBuild} from "./support/PinnedBuild.sol";
 
-/// Writes `layout/seed-fixture.json`: every slot the contract writes for a small corpus. The Go
+/// Writes `layout/seed-fixture.json`: every slot the pinned build writes for a small corpus. The Go
 /// dump writer must produce the same slots from the same inputs. Regenerate with `make layout`.
-contract SeedFixtureTest is Test {
+contract SeedFixtureTest is PinnedBuild {
     Anchoring internal anchoring;
 
     address internal constant ALICE = 0x00000000000000000000000000000000000A11cE;
@@ -21,7 +21,7 @@ contract SeedFixtureTest is Test {
     /// Chosen for what a writer gets wrong: a uri on each side of 32 bytes, a second version,
     /// one checksum in two registries, a duplicate name in another case, and empty strings.
     function test_write_the_seed_fixture() public {
-        anchoring = Anchoring(LibClone.deployERC1967(address(new Anchoring())));
+        anchoring = Anchoring(LibClone.deployERC1967(_pinned()));
         vm.warp(AT);
 
         vm.record();

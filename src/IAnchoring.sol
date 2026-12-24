@@ -8,8 +8,8 @@ pragma solidity ^0.8.28;
 /// @dev Anyone may create a registry under any name and anchor any checksum in it, so a match
 ///      by name or checksum vouches for nothing: filter by the registries you trust.
 interface IAnchoring {
-    /// @param timestamp The block time, set by the chain, in Go's `time.Time.String()` form.
-    /// @param isLatest Whether this is the newest version of its checksum.
+    /// @dev `addRecord` ignores `timestamp`, `recordId`, `index` and `isLatest`: the chain sets the
+    ///      first three, and a reader works out the last.
     struct Record {
         string uri;
         string checksum;
@@ -34,12 +34,8 @@ interface IAnchoring {
         string metadata;
     }
 
-    /// The Cosmos paging pair. `key`/`nextKey` are a cursor `registries` and the unfiltered
-    /// `records` page use. Every other page refuses a key and pages by `offset` alone: raise it
-    /// until a page comes back empty. Pin every call of a walk to one block to read one snapshot.
-    /// `countTotal` is ignored and only `registries` honours `reverse`. 200 rows at the field
-    /// limits cost about 74M gas, past reth's default 50M `eth_call` cap; the default 50 stay
-    /// under 17M.
+    /// The Cosmos paging pair, for `registries`: `nextKey` is a cursor to send back as `key`. Pin
+    /// every call of a walk to one block to read one snapshot. `countTotal` is ignored.
     struct PageRequest {
         bytes key;
         uint64 offset;
@@ -58,6 +54,19 @@ interface IAnchoring {
     event AddRegistry(address indexed caller, uint64 registryId, string name);
     event AddRecord(address indexed caller, uint64 registryId, uint64 recordId, uint64 index, string checksum);
     event UpdateRecordStatus(address indexed caller, uint64 registryId, uint64 recordId, uint64 index, string status);
+    /// A record's content, which the contract does not store.
+    event RecordData(
+        uint64 indexed registryId,
+        bytes32 indexed checksumHash,
+        uint64 indexed recordId,
+        string checksum,
+        string uri,
+        string checksumAlgo,
+        string metadata,
+        string status
+    );
+    /// Follows the `UpdateRecordStatus` of a status change in the tree, with its number in the registry.
+    event StatusChange(uint64 indexed registryId, uint64 change);
     event GrantRole(address indexed caller, uint64 registryId, string checksum, address account, string role);
     event RevokeRole(address indexed caller, uint64 registryId, string checksum, address account, string role);
 
@@ -65,31 +74,32 @@ interface IAnchoring {
         external
         returns (uint64 registryId);
 
+    /// @notice Anchors a record under its registry's next id, its content in `RecordData`. A
+    ///         checksum anchored again is another record, and its highest id is the latest.
     function addRecord(Record calldata record) external returns (uint64 recordId);
 
-    /// @notice Sets the status of any version, not only the latest. An admin or editor can change it
-    ///         again at any time, so read its history from the `UpdateRecordStatus` events.
+    /// @notice Sets the status of any record, not only a checksum's latest. An admin or editor of the
+    ///         registry can change it again at any time, so the last `UpdateRecordStatus` counts.
+    ///         `index` is 1, but for the versions an earlier build kept in storage; one the record
+    ///         does not have changes nothing.
     function updateRecordStatus(uint64 registryId, uint64 recordId, uint64 index, string calldata status) external;
 
-    /// @notice With no filter a page can end short or empty with `nextKey` set: send it back, with
-    ///         offset 0, until it comes back empty. Records added behind the cursor are missed.
-    function records(
-        uint64 registryId,
-        string calldata checksum,
-        uint64 recordId,
-        uint64 index,
-        PageRequest calldata pagination
-    ) external view returns (Record[] memory recordsOut, PageResponse memory paginationOut);
+    /// @notice The Merkle Mountain Range over every record and status change since records left
+    ///         storage: its `peaks` from the highest down, and the `root` over them.
+    /// @dev `MMR` has the hashing. Each `RecordData`, and each `UpdateRecordStatus` that a
+    ///      `StatusChange` follows, is a leaf, in log order, so the events alone prove any of them.
+    ///      A leaf commits to
+    ///      `keccak256(abi.encode(bytes32("record"), registryId, recordId, caller, timestamp,
+    ///      keccak256(abi.encode(checksum, uri, checksumAlgo, metadata, status))))` or
+    ///      `keccak256(abi.encode(bytes32("status"), registryId, change, recordId, index, caller,
+    ///      timestamp, keccak256(bytes(status))))`, `timestamp` being the block's in seconds and
+    ///      `change` the registry's count of status changes, from 1. No single proof shows that a
+    ///      leaf does not exist: for that a client needs every leaf of the registry, up to the
+    ///      counts its word of `_recordCount` holds. Ids an earlier build stored count there too
+    ///      and have no leaf: look for those in that build's slots.
+    function mmrState() external view returns (uint64 leafCount, bytes32[] memory peaks, bytes32 root);
 
     function registries(uint64 registryId, PageRequest calldata pagination)
-        external
-        view
-        returns (Registry[] memory registriesOut, PageResponse memory paginationOut);
-
-    /// @notice Exact match only: `matchMode` 0 or 1. Prefix (2), suffix (3) and contains (4)
-    ///         were a node-local index; on chain they revert and stay an off-chain search.
-    ///         The match folds ASCII case, as that index folded every name.
-    function registriesByName(string calldata name, uint8 matchMode, PageRequest calldata pagination)
         external
         view
         returns (Registry[] memory registriesOut, PageResponse memory paginationOut);
