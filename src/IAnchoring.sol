@@ -53,11 +53,38 @@ interface IAnchoring {
         uint64 total;
     }
 
+    /// What a registry keeps of each record anchored from then on. `Stored` keeps all of it, as
+    /// the precompile did. `Compact` and `Events` put its content in `RecordData`, under the
+    /// root `mmrState` returns; `Compact` also keeps one word a checksum, which `latest` reads.
+    /// A registry that left `Stored` differs from one that has not: every `addRecord` is a new
+    /// record, at index 1, and the highest id of a checksum is its latest; `records` does not
+    /// answer for it; and changing a status takes a registry role, not a record's.
+    enum Mode {
+        Stored,
+        Compact,
+        Events
+    }
+
     /// @dev Copied from `HumanABI` too: a changed signature moves topic0, and log filters
     ///      stop matching without an error.
     event AddRegistry(address indexed caller, uint64 registryId, string name);
     event AddRecord(address indexed caller, uint64 registryId, uint64 recordId, uint64 index, string checksum);
     event UpdateRecordStatus(address indexed caller, uint64 registryId, uint64 recordId, uint64 index, string status);
+    /// The content of a record its registry does not store.
+    event RecordData(
+        uint64 indexed registryId,
+        bytes32 indexed checksumHash,
+        uint64 indexed recordId,
+        string checksum,
+        string uri,
+        string checksumAlgo,
+        string metadata,
+        string status
+    );
+    /// Follows the `UpdateRecordStatus` of a status change the tree holds, with its number in the
+    /// registry. A registry that stores its records emits that event alone.
+    event StatusChange(uint64 indexed registryId, uint64 change);
+    event SetMode(address indexed caller, uint64 registryId, Mode mode);
     event GrantRole(address indexed caller, uint64 registryId, string checksum, address account, string role);
     event RevokeRole(address indexed caller, uint64 registryId, string checksum, address account, string role);
 
@@ -71,8 +98,40 @@ interface IAnchoring {
     ///         again at any time, so read its history from the `UpdateRecordStatus` events.
     function updateRecordStatus(uint64 registryId, uint64 recordId, uint64 index, string calldata status) external;
 
+    /// @notice A registry admin's call: moves the registry to a mode that keeps less, for good.
+    ///         What it stored stays in storage, where `records` no longer reads it.
+    function setMode(uint64 registryId, Mode mode) external;
+
+    function registryMode(uint64 registryId) external view returns (Mode);
+
+    /// @notice A compact registry's newest record of a checksum: its id, the block time it was
+    ///         anchored at, and the first 16 bytes of
+    ///         `keccak256(abi.encode(checksum, uri, checksumAlgo, metadata, status))`. All zero
+    ///         for a checksum never anchored; the id alone for one the registry stored before.
+    function latest(uint64 registryId, string calldata checksum)
+        external
+        view
+        returns (uint64 recordId, uint64 timestamp, bytes16 contentHash);
+
+    /// @notice The Merkle Mountain Range over every record and status change of the registries
+    ///         that left `Mode.Stored`: its `peaks` from the highest down, and the `root` over them.
+    /// @dev `MMR` has the hashing. Each `RecordData`, and each `UpdateRecordStatus` that a
+    ///      `StatusChange` follows, is a leaf, in log order, so the events alone prove any of them.
+    ///      A leaf commits to
+    ///      `keccak256(abi.encode(bytes32("record"), registryId, recordId, caller, timestamp,
+    ///      keccak256(abi.encode(checksum, uri, checksumAlgo, metadata, status))))` or
+    ///      `keccak256(abi.encode(bytes32("status"), registryId, change, recordId, index, caller,
+    ///      timestamp, keccak256(bytes(status))))`, `timestamp` being the block's in seconds and
+    ///      `change` the number in `StatusChange`, counted in the registry from 1. No single proof
+    ///      shows that a leaf does not exist: for that a client needs every leaf of the registry,
+    ///      up to the counts its word of `_recordCount` holds. Ids the registry stored count there
+    ///      too and have no leaf.
+    function mmrState() external view returns (uint64 leafCount, bytes32[] memory peaks, bytes32 root);
+
     /// @notice With no filter a page can end short or empty with `nextKey` set: send it back, with
     ///         offset 0, until it comes back empty. Records added behind the cursor are missed.
+    ///         Only for registries in `Mode.Stored`: another one reverts by id, and the pages over
+    ///         every registry leave it out.
     function records(
         uint64 registryId,
         string calldata checksum,

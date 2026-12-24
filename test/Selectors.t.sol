@@ -47,4 +47,27 @@ contract SelectorsTest is Test {
             "RevokeRole"
         );
     }
+
+    /// This contract's own, from `cast sig` and `cast keccak`.
+    function test_what_the_precompile_did_not_have() public pure {
+        assertEq(IAnchoring.setMode.selector, bytes4(0xa5968040), "setMode");
+        assertEq(IAnchoring.registryMode.selector, bytes4(0x57cae655), "registryMode");
+        assertEq(IAnchoring.latest.selector, bytes4(0x3d3c3e15), "latest");
+        assertEq(IAnchoring.mmrState.selector, bytes4(0x222861d4), "mmrState");
+        assertEq(
+            IAnchoring.RecordData.selector,
+            bytes32(0xe503b761f2b280b28df232e818b8bdf37230b1bdcf30a426293b648d14e325f7),
+            "RecordData"
+        );
+        assertEq(
+            IAnchoring.StatusChange.selector,
+            bytes32(0xabfd8c5d80f21378217504b86dbdb67765e2133ffcf8e3f91017021371176e68),
+            "StatusChange"
+        );
+        assertEq(
+            IAnchoring.SetMode.selector,
+            bytes32(0x295dc1d2c7c1ace7078323266dd687106552ba1d6568dfc9a4ebc7bcaa8e3abf),
+            "SetMode"
+        );
+    }
 }
