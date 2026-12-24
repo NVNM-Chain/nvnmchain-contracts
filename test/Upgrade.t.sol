@@ -76,7 +76,7 @@ contract UpgradeTest is AnchoringFixture {
         Anchoring impl = Anchoring(_implementation());
         assertEq(impl.proxiableUUID(), IMPLEMENTATION_SLOT, "the one call an upgrade needs");
 
-        bytes[14] memory calls = [
+        bytes[13] memory calls = [
             abi.encodeCall(impl.addRegistry, ("us-ca1", "First Circuit", "{}")),
             abi.encodeCall(impl.addRecord, (_record(1, "sha256:0"))),
             abi.encodeCall(impl.updateRecordStatus, (1, 1, 1, "revoked")),
@@ -88,9 +88,8 @@ contract UpgradeTest is AnchoringFixture {
             abi.encodeCall(impl.hasRole, (bytes32(0), alice)),
             abi.encodeCall(impl.roleMemberCount, (bytes32(0))),
             abi.encodeCall(impl.getRoleAdmin, (bytes32(0))),
-            abi.encodeCall(impl.records, (1, "", 0, 0, _page(0, 0))),
             abi.encodeCall(impl.registries, (1, _page(0, 0))),
-            abi.encodeCall(impl.registriesByName, ("us-ca1", 1, _page(0, 0)))
+            abi.encodeCall(impl.mmrState, ())
         ];
         for (uint256 i = 0; i < calls.length; i++) {
             (bool ok, bytes memory reason) = address(impl).call(calls[i]);

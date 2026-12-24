@@ -5,8 +5,9 @@ at the same address, `0x…0a00`, holding the same data.
 
 ## What stays the same
 
-The eight methods and five events keep the same selectors, event topics and indexed fields, and
-`test/Selectors.t.sol` pins them. A client only needs a new RPC URL and chain id.
+Up to the T12 build, the eight methods and five events keep the same selectors, event topics and
+indexed fields, so a client only needs a new RPC URL and chain id. The current build drops two of
+the methods: see [After the upgrade](#after-the-upgrade-to-the-current-build).
 
 The contract also adds:
 
@@ -37,12 +38,37 @@ Same selectors do not mean identical behavior. From T12:
   page can come back short, or empty, before the end. Pass `pagination.nextKey` back with offset
   0 until `nextKey` comes back empty.
 - **Paging keys.** Only `registries` and `records` with no filter take `pagination.key`. Every
-  other page pages by `offset`: raise it until a page comes back empty. The T12 build ignores a
-  key there, as the old chain did; `layout/upgrade.init.bin` refuses one.
+  other page pages by `offset`: raise it until a page comes back empty. A key there is ignored, as
+  on the old chain.
 - **Contract callers.** Contracts may call every method. The old chain took writes only from EOAs,
   to block an IBC callback path that Tempo does not have.
 
 Before T12, only the first three apply.
+
+## After the upgrade to the current build
+
+Once the owner upgrades to `layout/upgrade.init.bin`, records are no longer stored:
+
+- **Reads.** `records` and `registriesByName` are gone, and a call to either reverts. Clients must
+  read from an indexer before the upgrade. `registries` stays.
+- **Events.** `addRecord` emits `AddRecord` as before, then `RecordData` with the record's content.
+- **Proofs.** Every record and status change from the upgrade on is a leaf of one Merkle Mountain
+  Range. `mmrState` returns its leaf count, peaks and root, and an indexer builds the proofs from
+  the events, starting at the block of the first leaf: slot 12 holds it above the leaf count. A
+  single proof shows that something was anchored, not that nothing newer was.
+- **Counts.** A registry's word of `_recordCount`, at `keccak256(abi.encode(registryId, 5))`, holds
+  its newest record id in the low 8 bytes, as before, and now its status changes since the upgrade
+  in the next 8. A reader that took the whole word as the record count must mask it. Each status
+  leaf carries its number, so a client with every record or status change up to these counts
+  knows none is missing. Record ids from before the upgrade are in the count but have no leaf.
+- **Ids.** Anchoring a checksum again makes a new record at index 1, not a new version. The highest
+  id is the latest.
+- **Roles.** A record-scoped role may name a checksum never anchored, and does not allow
+  `updateRecordStatus`: that takes a registry role.
+- **Earlier records.** They stay in slots 6 to 10 and are not in the tree. A status change to one is
+  an event and a leaf; the stored status does not move. To show that a checksum was not anchored
+  in a registry before the upgrade, read `_recordIdByChecksum`, at
+  `keccak256(abi.encodePacked(checksum, keccak256(abi.encode(registryId, 8))))`: it is 0.
 
 ## Which code runs
 

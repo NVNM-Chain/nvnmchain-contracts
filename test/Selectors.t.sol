@@ -12,9 +12,7 @@ contract SelectorsTest is Test {
         assertEq(IAnchoring.addRegistry.selector, bytes4(0x318b38b1), "addRegistry");
         assertEq(IAnchoring.addRecord.selector, bytes4(0x64d25295), "addRecord");
         assertEq(IAnchoring.updateRecordStatus.selector, bytes4(0x97b40c25), "updateRecordStatus");
-        assertEq(IAnchoring.records.selector, bytes4(0xc7be5e37), "records");
         assertEq(IAnchoring.registries.selector, bytes4(0x17bd3e65), "registries");
-        assertEq(IAnchoring.registriesByName.selector, bytes4(0x5522e6c6), "registriesByName");
         assertEq(IAnchoring.grantRole.selector, bytes4(0xb8fdd1a7), "grantRole");
         assertEq(IAnchoring.revokeRole.selector, bytes4(0xacd58bc7), "revokeRole");
     }
@@ -45,6 +43,16 @@ contract SelectorsTest is Test {
             IAnchoring.RevokeRole.selector,
             bytes32(0x8236b76cce80eaf69b54d89268d00fda3dec9e5e054f1548ebbb1f8b20b3b08b),
             "RevokeRole"
+        );
+    }
+
+    /// This contract's own, from `cast sig` and `cast keccak`.
+    function test_what_the_precompile_did_not_have() public pure {
+        assertEq(IAnchoring.mmrState.selector, bytes4(0x222861d4), "mmrState");
+        assertEq(
+            IAnchoring.RecordData.selector,
+            bytes32(0xe503b761f2b280b28df232e818b8bdf37230b1bdcf30a426293b648d14e325f7),
+            "RecordData"
         );
     }
 }

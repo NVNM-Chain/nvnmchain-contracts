@@ -57,42 +57,29 @@ contract AnchoringTest is AnchoringFixture {
 
     // ---- addRecord ----
 
-    function test_a_record_is_stored_with_the_chains_own_fields() public {
+    function test_a_record_is_anchored_with_the_chains_own_fields() public {
         uint64 id = _registry(alice);
+        IAnchoring.Record memory r = _record(id, "1 C.C.A. 144");
 
-        vm.expectEmit(true, false, false, true);
-        emit IAnchoring.AddRecord(alice, id, 1, 1, "1 C.C.A. 144");
+        vm.expectEmit(address(anchoring));
+        emit IAnchoring.AddRecord(alice, id, 1, 1, "1 C.C.A. 144"); // submitted 999 and 999
+        vm.expectEmit(address(anchoring));
+        emit IAnchoring.RecordData(
+            id, keccak256("1 C.C.A. 144"), 1, "1 C.C.A. 144", URI, "cite-canonical-v1", r.metadata, "Active"
+        );
         _as(alice);
-        uint64 recordId = anchoring.addRecord(_record(id, "1 C.C.A. 144"));
-        assertEq(recordId, 1);
-
-        (IAnchoring.Record[] memory got,) = anchoring.records(id, "", recordId, 0, _page(0, 0));
-        assertEq(got[0].recordId, 1, "submitted 999");
-        assertEq(got[0].index, 1, "submitted 999");
-        assertTrue(got[0].isLatest, "submitted false");
-        assertEq(got[0].timestamp, "2025-09-09 00:00:00 +0000 UTC", 'submitted "whenever"');
-        assertEq(got[0].checksum, "1 C.C.A. 144");
-        assertEq(got[0].checksumAlgo, "cite-canonical-v1");
-        assertEq(got[0].status, "Active");
-        assertEq(got[0].registryId, id);
+        assertEq(anchoring.addRecord(r), 1);
     }
 
-    /// The same checksum again is a new version; only the newest is latest.
-    function test_the_same_checksum_versions_the_record() public {
+    /// Nothing on chain looks a checksum up, so the same one again has an id of its own.
+    function test_the_same_checksum_is_another_record() public {
         uint64 id = _registry(alice);
         _as(alice);
-        uint64 first = anchoring.addRecord(_record(id, "1 C.C.A. 144"));
+        assertEq(anchoring.addRecord(_record(id, "1 C.C.A. 144")), 1);
+        vm.expectEmit(address(anchoring));
+        emit IAnchoring.AddRecord(alice, id, 2, 1, "1 C.C.A. 144");
         _as(alice);
-        uint64 second = anchoring.addRecord(_record(id, "1 C.C.A. 144"));
-        assertEq(first, second, "one record id");
-
-        (IAnchoring.Record[] memory latest,) = anchoring.records(id, "", first, 0, _page(0, 0));
-        assertEq(latest[0].index, 2);
-        assertTrue(latest[0].isLatest);
-
-        (IAnchoring.Record[] memory previous,) = anchoring.records(id, "", first, 1, _page(0, 0));
-        assertEq(previous[0].index, 1);
-        assertFalse(previous[0].isLatest, "superseded");
+        assertEq(anchoring.addRecord(_record(id, "1 C.C.A. 144")), 2);
     }
 
     function test_a_different_checksum_is_a_different_record() public {
@@ -170,19 +157,18 @@ contract AnchoringTest is AnchoringFixture {
 
     // ---- updateRecordStatus ----
 
-    function test_a_status_is_updated_in_place() public {
+    function test_any_record_takes_a_status() public {
         uint64 id = _registry(alice);
-        _as(alice);
-        uint64 recordId = anchoring.addRecord(_record(id, "a"));
-
-        vm.expectEmit(true, false, false, true);
-        emit IAnchoring.UpdateRecordStatus(alice, id, recordId, 1, "Revoked");
-        _as(alice);
-        anchoring.updateRecordStatus(id, recordId, 1, "Revoked");
-
-        (IAnchoring.Record[] memory got,) = anchoring.records(id, "", recordId, 1, _page(0, 0));
-        assertEq(got[0].status, "Revoked");
-        assertTrue(got[0].isLatest, "status is not a new version");
+        for (uint64 recordId = 1; recordId <= 2; recordId++) {
+            _as(alice);
+            anchoring.addRecord(_record(id, "a"));
+        }
+        for (uint64 recordId = 1; recordId <= 2; recordId++) {
+            vm.expectEmit(address(anchoring));
+            emit IAnchoring.UpdateRecordStatus(alice, id, recordId, 1, "Revoked");
+            _as(alice);
+            anchoring.updateRecordStatus(id, recordId, 1, "Revoked");
+        }
     }
 
     function test_a_status_update_needs_a_record() public {
@@ -229,17 +215,23 @@ contract AnchoringTest is AnchoringFixture {
         _as(bob);
         vm.expectRevert("unauthorized");
         anchoring.addRecord(_record(id, "b"));
+
+        // The contract cannot tell that record 1 is its checksum's.
+        _as(bob);
+        vm.expectRevert("unauthorized");
+        anchoring.updateRecordStatus(id, 1, 1, "Revoked");
     }
 
-    function test_a_role_needs_a_scope_that_exists() public {
+    function test_a_role_needs_a_registry_but_no_record() public {
         uint64 id = _registry(alice);
         _as(alice);
         vm.expectRevert("registry does not exist");
         anchoring.grantRole(9, "", bob, Roles.EDITOR);
 
         _as(alice);
-        vm.expectRevert("record does not exist in registry");
         anchoring.grantRole(id, "never-anchored", bob, Roles.EDITOR);
+        _as(bob);
+        assertEq(anchoring.addRecord(_record(id, "never-anchored")), 1);
     }
 
     function test_a_non_admin_cannot_delegate() public {
@@ -392,13 +384,6 @@ contract AnchoringTest is AnchoringFixture {
         _as(alice);
         vm.expectRevert("index cannot be zero");
         anchoring.updateRecordStatus(id, recordId, 0, "Revoked");
-    }
-
-    /// An error, not an empty page: the two mean different things.
-    function test_a_name_search_needs_a_name() public {
-        _registry(alice);
-        vm.expectRevert("name must be provided");
-        anchoring.registriesByName("", 1, _page(0, 0));
     }
 
     // ---- transferOwnership ----
