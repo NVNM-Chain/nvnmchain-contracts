@@ -117,6 +117,10 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
 
     mapping(uint64 => mapping(string => CompactRecord)) internal _compactRecord;
 
+    /// The block of the first `setCompact`. No earlier block has a `RecordData`, so a node
+    /// starts indexing there.
+    uint64 internal _compactSince;
+
     modifier onlyOwner() {
         require(msg.sender == _owner, "sender not the owner");
         _;
@@ -203,6 +207,8 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
         require(_recordCount[registryId] == 0, "registry has records");
         require(_compactNext[registryId] == 0, "registry is compact");
         _compactNext[registryId] = 1;
+        // forge-lint: disable-next-line(unsafe-typecast)
+        if (_compactSince == 0) _compactSince = uint64(block.number);
 
         emit SetCompact(msg.sender, registryId);
     }

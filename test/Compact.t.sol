@@ -8,9 +8,10 @@ import {AnchoringFixture} from "./support/AnchoringFixture.sol";
 
 /// Registries that keep one word a record.
 contract CompactTest is AnchoringFixture {
-    // `_compactNext` and `_compactRecord` in `layout/anchoring.json`.
+    // `_compactNext`, `_compactRecord` and `_compactSince` in `layout/anchoring.json`.
     uint256 internal constant COMPACT_NEXT = 12;
     uint256 internal constant COMPACT_RECORD = 13;
+    uint256 internal constant COMPACT_SINCE = 14;
 
     address internal constant SERVED = address(uint160(uint256(keccak256("nvnm.anchoring.served"))));
 
@@ -38,10 +39,13 @@ contract CompactTest is AnchoringFixture {
         vm.expectRevert("unauthorized");
         anchoring.setCompact(id);
 
+        vm.roll(123);
         vm.expectEmit(address(anchoring));
         emit Anchoring.SetCompact(alice, id);
         _as(alice);
         anchoring.setCompact(id);
+        // The block of the first one, in `setUp`.
+        assertEq(uint256(vm.load(address(anchoring), bytes32(COMPACT_SINCE))), 1);
 
         // Set again, its ids would start over.
         _add(id, CITE);
