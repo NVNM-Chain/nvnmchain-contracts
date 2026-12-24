@@ -6,6 +6,8 @@ test = "test"
 libs = ["lib"]
 optimizer = true
 optimizer_runs = 200
+# Without it the contract is past the 24,576-byte limit since registries have modes.
+via_ir = true
 # On every build, or `forge inspect storage-layout` can hit a cached artifact without it.
 extra_output = ["storageLayout"]
 # No metadata hash, so a comment edit cannot change anchoring.bin.

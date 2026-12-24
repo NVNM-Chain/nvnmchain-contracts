@@ -47,7 +47,7 @@
       "label": "_recordCount",
       "offset": 0,
       "slot": "5",
-      "type": "t_mapping(t_uint64,t_uint64)"
+      "type": "t_mapping(t_uint64,t_struct(Counts)_storage)"
     },
     {
       "contract": "src/Anchoring.sol:Anchoring",
@@ -93,24 +93,17 @@
     },
     {
       "contract": "src/Anchoring.sol:Anchoring",
-      "label": "_compactNext",
+      "label": "_tree",
       "offset": 0,
       "slot": "12",
-      "type": "t_mapping(t_uint64,t_uint64)"
+      "type": "t_struct(Tree)_storage"
     },
     {
       "contract": "src/Anchoring.sol:Anchoring",
-      "label": "_compactRecord",
+      "label": "_latest",
       "offset": 0,
-      "slot": "13",
-      "type": "t_mapping(t_uint64,t_mapping(t_string_memory_ptr,t_struct(CompactRecord)_storage))"
-    },
-    {
-      "contract": "src/Anchoring.sol:Anchoring",
-      "label": "_compactSince",
-      "offset": 0,
-      "slot": "14",
-      "type": "t_uint64"
+      "slot": "77",
+      "type": "t_mapping(t_uint64,t_mapping(t_string_memory_ptr,t_struct(Latest)_storage))"
     }
   ],
   "types": {
@@ -118,6 +111,12 @@
       "encoding": "inplace",
       "label": "address",
       "numberOfBytes": "20"
+    },
+    "t_array(t_bytes32)_storage": {
+      "base": "t_bytes32",
+      "encoding": "inplace",
+      "label": "bytes32[64]",
+      "numberOfBytes": "2048"
     },
     "t_array(t_uint64)dyn_storage": {
       "base": "t_uint64",
@@ -139,6 +138,11 @@
       "encoding": "inplace",
       "label": "bytes32",
       "numberOfBytes": "32"
+    },
+    "t_enum(Mode)": {
+      "encoding": "inplace",
+      "label": "enum IAnchoring.Mode",
+      "numberOfBytes": "1"
     },
     "t_mapping(t_address,t_bool)": {
       "encoding": "mapping",
@@ -175,12 +179,12 @@
       "numberOfBytes": "32",
       "value": "t_array(t_uint64)dyn_storage"
     },
-    "t_mapping(t_string_memory_ptr,t_struct(CompactRecord)_storage)": {
+    "t_mapping(t_string_memory_ptr,t_struct(Latest)_storage)": {
       "encoding": "mapping",
       "key": "t_string_memory_ptr",
-      "label": "mapping(string => struct Anchoring.CompactRecord)",
+      "label": "mapping(string => struct Anchoring.Latest)",
       "numberOfBytes": "32",
-      "value": "t_struct(CompactRecord)_storage"
+      "value": "t_struct(Latest)_storage"
     },
     "t_mapping(t_string_memory_ptr,t_uint64)": {
       "encoding": "mapping",
@@ -189,12 +193,12 @@
       "numberOfBytes": "32",
       "value": "t_uint64"
     },
-    "t_mapping(t_uint64,t_mapping(t_string_memory_ptr,t_struct(CompactRecord)_storage))": {
+    "t_mapping(t_uint64,t_mapping(t_string_memory_ptr,t_struct(Latest)_storage))": {
       "encoding": "mapping",
       "key": "t_uint64",
-      "label": "mapping(uint64 => mapping(string => struct Anchoring.CompactRecord))",
+      "label": "mapping(uint64 => mapping(string => struct Anchoring.Latest))",
       "numberOfBytes": "32",
-      "value": "t_mapping(t_string_memory_ptr,t_struct(CompactRecord)_storage)"
+      "value": "t_mapping(t_string_memory_ptr,t_struct(Latest)_storage)"
     },
     "t_mapping(t_uint64,t_mapping(t_string_memory_ptr,t_uint64))": {
       "encoding": "mapping",
@@ -223,6 +227,13 @@
       "label": "mapping(uint64 => mapping(uint64 => uint64))",
       "numberOfBytes": "32",
       "value": "t_mapping(t_uint64,t_uint64)"
+    },
+    "t_mapping(t_uint64,t_struct(Counts)_storage)": {
+      "encoding": "mapping",
+      "key": "t_uint64",
+      "label": "mapping(uint64 => struct Anchoring.Counts)",
+      "numberOfBytes": "32",
+      "value": "t_struct(Counts)_storage"
     },
     "t_mapping(t_uint64,t_struct(Record)_storage)": {
       "encoding": "mapping",
@@ -255,37 +266,51 @@
       "label": "string",
       "numberOfBytes": "32"
     },
-    "t_struct(CompactRecord)_storage": {
+    "t_struct(Counts)_storage": {
       "encoding": "inplace",
-      "label": "struct Anchoring.CompactRecord",
+      "label": "struct Anchoring.Counts",
+      "members": [
+        {
+          "contract": "src/Anchoring.sol:Anchoring",
+          "label": "records",
+          "offset": 0,
+          "slot": "0",
+          "type": "t_uint64"
+        },
+        {
+          "contract": "src/Anchoring.sol:Anchoring",
+          "label": "statuses",
+          "offset": 8,
+          "slot": "0",
+          "type": "t_uint64"
+        },
+        {
+          "contract": "src/Anchoring.sol:Anchoring",
+          "label": "mode",
+          "offset": 16,
+          "slot": "0",
+          "type": "t_enum(Mode)"
+        }
+      ],
+      "numberOfBytes": "32"
+    },
+    "t_struct(Latest)_storage": {
+      "encoding": "inplace",
+      "label": "struct Anchoring.Latest",
       "members": [
         {
           "contract": "src/Anchoring.sol:Anchoring",
           "label": "recordId",
           "offset": 0,
           "slot": "0",
-          "type": "t_uint40"
-        },
-        {
-          "contract": "src/Anchoring.sol:Anchoring",
-          "label": "index",
-          "offset": 5,
-          "slot": "0",
-          "type": "t_uint16"
+          "type": "t_uint64"
         },
         {
           "contract": "src/Anchoring.sol:Anchoring",
           "label": "timestamp",
-          "offset": 7,
+          "offset": 8,
           "slot": "0",
-          "type": "t_uint32"
-        },
-        {
-          "contract": "src/Anchoring.sol:Anchoring",
-          "label": "blockNumber",
-          "offset": 11,
-          "slot": "0",
-          "type": "t_uint40"
+          "type": "t_uint64"
         },
         {
           "contract": "src/Anchoring.sol:Anchoring",
@@ -423,25 +448,38 @@
       ],
       "numberOfBytes": "192"
     },
-    "t_uint16": {
+    "t_struct(Tree)_storage": {
       "encoding": "inplace",
-      "label": "uint16",
-      "numberOfBytes": "2"
+      "label": "struct MMR.Tree",
+      "members": [
+        {
+          "contract": "src/Anchoring.sol:Anchoring",
+          "label": "leafCount",
+          "offset": 0,
+          "slot": "0",
+          "type": "t_uint64"
+        },
+        {
+          "contract": "src/Anchoring.sol:Anchoring",
+          "label": "since",
+          "offset": 8,
+          "slot": "0",
+          "type": "t_uint64"
+        },
+        {
+          "contract": "src/Anchoring.sol:Anchoring",
+          "label": "peaks",
+          "offset": 0,
+          "slot": "1",
+          "type": "t_array(t_bytes32)_storage"
+        }
+      ],
+      "numberOfBytes": "2080"
     },
     "t_uint256": {
       "encoding": "inplace",
       "label": "uint256",
       "numberOfBytes": "32"
-    },
-    "t_uint32": {
-      "encoding": "inplace",
-      "label": "uint32",
-      "numberOfBytes": "4"
-    },
-    "t_uint40": {
-      "encoding": "inplace",
-      "label": "uint40",
-      "numberOfBytes": "5"
     },
     "t_uint64": {
       "encoding": "inplace",

@@ -44,6 +44,36 @@ Same selectors do not mean identical behavior. From T12:
 
 Before T12, only the first three apply.
 
+## Registry modes
+
+From `layout/upgrade.init.bin` on, a registry's admin can call `setMode` to have the registry keep
+less of each record anchored from then on. It cannot go back.
+
+| Mode | Kept in storage per record | A contract can |
+| --- | --- | --- |
+| 0, stored | The whole record, as before | Read it with `records` |
+| 1, compact | One word per checksum | Read `latest`: the newest record's id, time and 16 bytes of its content hash |
+| 2, events | Nothing | Check a record it is given against `mmrState` |
+
+A registry in mode 1 or 2 behaves differently from a stored one:
+
+- **Content.** `addRecord` emits `AddRecord` as before, then `RecordData` with the record's
+  content. Clients read it from an indexer.
+- **Ids.** Anchoring a checksum again makes a new record at index 1, not a new version. The
+  highest id is the latest. Ids go on from the ones the registry stored.
+- **Proofs.** Every record and status change is a leaf of one Merkle Mountain Range, whose leaf
+  count, peaks and root `mmrState` returns. A single proof shows that something was anchored,
+  not that nothing newer was; only a compact registry's `latest` shows that on chain.
+- **Status.** `updateRecordStatus` emits `UpdateRecordStatus` as before, then `StatusChange` with
+  the change's number in the registry. It takes a registry role: a record-scoped role does not
+  allow it. A status change to a record the registry stored is a leaf, and the stored status
+  does not move.
+- **Reads.** `records` reverts for the registry, and the pages over every registry leave it out,
+  with what it stored. `registries` and `registriesByName` list it as before.
+- **Counts.** The registry's word of `_recordCount`, at `keccak256(abi.encode(registryId, 5))`,
+  holds its newest record id in the low 8 bytes, its status changes in the next 8 and its mode
+  in the byte above. A reader that took the whole word as the record count must mask it.
+
 ## Which code runs
 
 | | Code at `0x…0a00` | Owner |

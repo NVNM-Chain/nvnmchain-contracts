@@ -9,7 +9,7 @@ test:
 STRIP_AST_IDS = python3 -c 'import json,sys;\
 d=json.load(sys.stdin);\
 import re;\
-ids=lambda s: re.sub(r"\)[0-9]+_storage", ")_storage", s);\
+ids=lambda s: re.sub(r"\)[0-9]+", ")", s);\
 strip=lambda o: [strip(v) for v in o] if isinstance(o,list) else ({ids(k):strip(v) for k,v in o.items() if k!="astId"} if isinstance(o,dict) else (ids(o) if isinstance(o,str) else o));\
 print(json.dumps(strip(d), indent=2, sort_keys=True))'
 

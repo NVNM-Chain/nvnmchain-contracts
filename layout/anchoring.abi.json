@@ -101,50 +101,6 @@
   },
   {
     "type": "function",
-    "name": "compactRecord",
-    "inputs": [
-      {
-        "name": "registryId",
-        "type": "uint64",
-        "internalType": "uint64"
-      },
-      {
-        "name": "checksum",
-        "type": "string",
-        "internalType": "string"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "recordId",
-        "type": "uint40",
-        "internalType": "uint40"
-      },
-      {
-        "name": "index",
-        "type": "uint16",
-        "internalType": "uint16"
-      },
-      {
-        "name": "timestamp",
-        "type": "uint32",
-        "internalType": "uint32"
-      },
-      {
-        "name": "blockNumber",
-        "type": "uint40",
-        "internalType": "uint40"
-      },
-      {
-        "name": "contentHash",
-        "type": "bytes16",
-        "internalType": "bytes16"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
     "name": "getRoleAdmin",
     "inputs": [
       {
@@ -210,6 +166,63 @@
         "name": "",
         "type": "bool",
         "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "latest",
+    "inputs": [
+      {
+        "name": "registryId",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "checksum",
+        "type": "string",
+        "internalType": "string"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "recordId",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "timestamp",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "contentHash",
+        "type": "bytes16",
+        "internalType": "bytes16"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "mmrState",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "leafCount",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "peaks",
+        "type": "bytes32[]",
+        "internalType": "bytes32[]"
+      },
+      {
+        "name": "root",
+        "type": "bytes32",
+        "internalType": "bytes32"
       }
     ],
     "stateMutability": "view"
@@ -582,6 +595,25 @@
   },
   {
     "type": "function",
+    "name": "registryMode",
+    "inputs": [
+      {
+        "name": "registryId",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint8",
+        "internalType": "enum IAnchoring.Mode"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "revokeRole",
     "inputs": [
       {
@@ -629,12 +661,17 @@
   },
   {
     "type": "function",
-    "name": "setCompact",
+    "name": "setMode",
     "inputs": [
       {
         "name": "registryId",
         "type": "uint64",
         "internalType": "uint64"
+      },
+      {
+        "name": "mode",
+        "type": "uint8",
+        "internalType": "enum IAnchoring.Mode"
       }
     ],
     "outputs": [],
@@ -840,12 +877,6 @@
         "internalType": "uint64"
       },
       {
-        "name": "index",
-        "type": "uint64",
-        "indexed": false,
-        "internalType": "uint64"
-      },
-      {
         "name": "checksum",
         "type": "string",
         "indexed": false,
@@ -917,7 +948,7 @@
   },
   {
     "type": "event",
-    "name": "SetCompact",
+    "name": "SetMode",
     "inputs": [
       {
         "name": "caller",
@@ -927,6 +958,31 @@
       },
       {
         "name": "registryId",
+        "type": "uint64",
+        "indexed": false,
+        "internalType": "uint64"
+      },
+      {
+        "name": "mode",
+        "type": "uint8",
+        "indexed": false,
+        "internalType": "enum IAnchoring.Mode"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "StatusChange",
+    "inputs": [
+      {
+        "name": "registryId",
+        "type": "uint64",
+        "indexed": true,
+        "internalType": "uint64"
+      },
+      {
+        "name": "change",
         "type": "uint64",
         "indexed": false,
         "internalType": "uint64"
