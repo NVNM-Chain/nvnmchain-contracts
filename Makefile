@@ -6,6 +6,7 @@ test:
 # layout/ is read by the chain's dump writer, Tempo's genesis and the explorer's decoder;
 # commit it after a contract change.
 # AST ids are stripped from the layout, since unrelated edits move them.
+# The first compile is forced: with the IR pipeline a cached one can give other bytes.
 STRIP_AST_IDS = python3 -c 'import json,sys;\
 d=json.load(sys.stdin);\
 import re;\
@@ -15,7 +16,7 @@ print(json.dumps(strip(d), indent=2, sort_keys=True))'
 
 layout:
 	@mkdir -p layout
-	@forge inspect Anchoring storage-layout --json | $(STRIP_AST_IDS) > layout/anchoring.json
+	@forge inspect --force Anchoring storage-layout --json | $(STRIP_AST_IDS) > layout/anchoring.json
 	@forge inspect Anchoring abi --json > layout/anchoring.abi.json
 	@forge inspect Anchoring bytecode > layout/upgrade.init.bin
 	@forge test --match-path 'test/{SeedFixture,Deployment}.t.sol' >/dev/null
