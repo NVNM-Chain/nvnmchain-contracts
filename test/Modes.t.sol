@@ -111,6 +111,35 @@ contract ModesTest is AnchoringFixture, PinnedBuild {
         assertEq(registries.length, 3);
     }
 
+    /// Whatever its registry keeps, and none of them if one is refused.
+    function test_add_records_anchors_each_as_add_record_would() public {
+        IAnchoring.Record[] memory records = new IAnchoring.Record[](3);
+        records[0] = _record(STORED, OTHER);
+        records[1] = _record(EVENTS, OTHER);
+        records[2] = _record(COMPACT, OTHER);
+
+        vm.recordLogs();
+        _as(alice);
+        anchoring.addRecords(records);
+        assertEq(vm.getRecordedLogs().length, 5, "AddRecord for each, RecordData for the two not stored");
+        (uint64 leafCount,,) = anchoring.mmrState();
+        assertEq(leafCount, 2);
+        (IAnchoring.Record[] memory got,) = anchoring.records(STORED, OTHER, 0, 0, _page(0, 0));
+        assertEq(got[0].recordId, 2);
+        (uint64 latest,,) = anchoring.latest(COMPACT, OTHER);
+        assertEq(latest, 2);
+
+        _as(bob);
+        vm.expectRevert("unauthorized");
+        anchoring.addRecords(records);
+        records[2] = _record(COMPACT, "");
+        _as(alice);
+        vm.expectRevert("checksum cannot be empty");
+        anchoring.addRecords(records);
+        (leafCount,,) = anchoring.mmrState();
+        assertEq(leafCount, 2, "the two before the refused one are undone");
+    }
+
     /// A walk of every record, one a page, that a registry leaves part-way.
     function test_a_cursor_in_a_registry_that_left_stored_starts_the_next() public {
         for (uint64 id = 4; id <= 5; id++) {

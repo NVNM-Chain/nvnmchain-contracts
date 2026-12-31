@@ -50,6 +50,7 @@ contract SelectorsTest is Test {
 
     /// This contract's own, from `cast sig` and `cast keccak`.
     function test_what_the_precompile_did_not_have() public pure {
+        assertEq(IAnchoring.addRecords.selector, bytes4(0x3d432824), "addRecords");
         assertEq(IAnchoring.setMode.selector, bytes4(0xa5968040), "setMode");
         assertEq(IAnchoring.registryMode.selector, bytes4(0x57cae655), "registryMode");
         assertEq(IAnchoring.latest.selector, bytes4(0x3d3c3e15), "latest");

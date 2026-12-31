@@ -94,6 +94,9 @@ interface IAnchoring {
 
     function addRecord(Record calldata record) external returns (uint64 recordId);
 
+    /// @notice `addRecord` for each record of `batch`, in order, in one call: all of them or none.
+    function addRecords(Record[] calldata batch) external;
+
     /// @notice Sets the status of any version, not only the latest. An admin or editor can change it
     ///         again at any time, so read its history from the `UpdateRecordStatus` events.
     function updateRecordStatus(uint64 registryId, uint64 recordId, uint64 index, string calldata status) external;

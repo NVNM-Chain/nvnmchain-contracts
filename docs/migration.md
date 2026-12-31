@@ -49,6 +49,9 @@ Before T12, only the first three apply.
 From `layout/upgrade.init.bin` on, a registry's admin can call `setMode` to have the registry keep
 less of each record anchored from then on. It cannot go back.
 
+`addRecords` anchors several records in one call, in any mode, sparing each the cost of a
+transaction of its own.
+
 | Mode | Kept in storage per record | A contract can |
 | --- | --- | --- |
 | 0, stored | The whole record, as before | Read it with `records` |

@@ -151,6 +151,19 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
     /// @inheritdoc IAnchoring
     /// @dev `keeper.AddRecord`. The chain sets `recordId`, `index`, `isLatest` and `timestamp`.
     function addRecord(Record calldata record) external onlyProxy returns (uint64 recordId) {
+        return _add(record);
+    }
+
+    /// @inheritdoc IAnchoring
+    function addRecords(Record[] calldata batch) external onlyProxy {
+        for (uint256 i = 0; i < batch.length; i++) {
+            _add(batch[i]);
+        }
+    }
+
+    /// `addRecord`'s body, which `addRecords` shares. Calling a public `addRecord` from there
+    /// instead makes the contract about 3 KB larger.
+    function _add(Record calldata record) private returns (uint64 recordId) {
         _validateRecordForCreate(record);
 
         uint64 registryId = record.registryId;
@@ -165,8 +178,9 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
     function _anchor(Record calldata record) private returns (uint64 recordId) {
         uint64 registryId = record.registryId;
         recordId = ++_recordCount[registryId].records;
-        bytes32 content =
-            keccak256(abi.encode(record.checksum, record.uri, record.checksumAlgo, record.metadata, record.status));
+        // `RecordData`'s data, encoded once: the leaf commits to its hash, and the event carries it.
+        bytes memory data = abi.encode(record.checksum, record.uri, record.checksumAlgo, record.metadata, record.status);
+        bytes32 content = keccak256(data);
         _tree.append(keccak256(abi.encode(RECORD_LEAF, registryId, recordId, msg.sender, block.timestamp, content)));
         if (_recordCount[registryId].mode == Mode.Compact) {
             Latest storage held = _latest[registryId][record.checksum];
@@ -177,16 +191,13 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
         }
 
         emit AddRecord(msg.sender, registryId, recordId, 1, record.checksum);
-        emit RecordData(
-            registryId,
-            keccak256(bytes(record.checksum)),
-            recordId,
-            record.checksum,
-            record.uri,
-            record.checksumAlgo,
-            record.metadata,
-            record.status
-        );
+        bytes32 topic = RecordData.selector;
+        bytes32 checksumHash = keccak256(bytes(record.checksum));
+        uint256 registry = registryId;
+        uint256 id = recordId;
+        assembly ("memory-safe") {
+            log4(add(data, 0x20), mload(data), topic, registry, checksumHash, id)
+        }
     }
 
     /// `addRecord` in a registry that stores its records: a checksum it already has gets a new
