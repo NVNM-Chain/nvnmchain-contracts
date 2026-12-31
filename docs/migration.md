@@ -65,12 +65,14 @@ A registry in mode 1 or 2 behaves differently from a stored one:
 - **Ids.** Anchoring a checksum again makes a new record at index 1, not a new version. The
   highest id is the latest. Ids go on from the ones the registry stored.
 - **Proofs.** Every record and status change is a leaf of one Merkle Mountain Range, whose leaf
-  count, peaks and root `mmrState` returns. A single proof shows that something was anchored,
-  not that nothing newer was; only a compact registry's `latest` shows that on chain.
+  count, peaks and root `mmrState` returns. A single proof shows that a record was anchored,
+  not that no newer one of its checksum was; only a compact registry's `latest` shows that on
+  chain.
 - **Status.** `updateRecordStatus` emits `UpdateRecordStatus` as before, then `StatusChange` with
   the change's number in the registry. It takes a registry role: a record-scoped role does not
   allow it. A status change to a record the registry stored is a leaf, and the stored status
-  does not move.
+  does not move. `lastStatusChange` names a version's last change, whose proof shows the status
+  it has now. A version's first change takes a new slot.
 - **Reads.** `records` reverts for the registry, and the pages over every registry leave it out,
   with what it stored. `registries` and `registriesByName` list it as before.
 - **Counts.** The registry's word of `_recordCount`, at `keccak256(abi.encode(registryId, 5))`,

@@ -104,6 +104,13 @@
       "offset": 0,
       "slot": "77",
       "type": "t_mapping(t_uint64,t_mapping(t_string_memory_ptr,t_struct(Latest)_storage))"
+    },
+    {
+      "contract": "src/Anchoring.sol:Anchoring",
+      "label": "_lastStatusChange",
+      "offset": 0,
+      "slot": "78",
+      "type": "t_mapping(t_uint64,t_mapping(t_uint64,t_mapping(t_uint64,t_uint64)))"
     }
   ],
   "types": {
@@ -213,6 +220,13 @@
       "label": "mapping(uint64 => mapping(uint64 => mapping(uint64 => struct IAnchoring.Record)))",
       "numberOfBytes": "32",
       "value": "t_mapping(t_uint64,t_mapping(t_uint64,t_struct(Record)_storage))"
+    },
+    "t_mapping(t_uint64,t_mapping(t_uint64,t_mapping(t_uint64,t_uint64)))": {
+      "encoding": "mapping",
+      "key": "t_uint64",
+      "label": "mapping(uint64 => mapping(uint64 => mapping(uint64 => uint64)))",
+      "numberOfBytes": "32",
+      "value": "t_mapping(t_uint64,t_mapping(t_uint64,t_uint64))"
     },
     "t_mapping(t_uint64,t_mapping(t_uint64,t_struct(Record)_storage))": {
       "encoding": "mapping",

@@ -110,6 +110,9 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
 
     mapping(uint64 => mapping(string => Latest)) internal _latest;
 
+    /// `lastStatusChange`, by registry, record and index.
+    mapping(uint64 => mapping(uint64 => mapping(uint64 => uint64))) internal _lastStatusChange;
+
     modifier onlyOwner() {
         require(msg.sender == _owner, "sender not the owner");
         _;
@@ -236,8 +239,8 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
 
     /// @inheritdoc IAnchoring
     /// @dev `keeper.UpdateRecordStatus`, checked against the stored checksum so a record role
-    ///      reaches every version. A registry that left `Mode.Stored` knows neither which
-    ///      checksum an id is nor how many versions a stored one has.
+    ///      reaches every version. A registry that left `Mode.Stored` does not know which
+    ///      checksum an id is.
     function updateRecordStatus(uint64 registryId, uint64 recordId, uint64 index, string calldata status)
         external
         onlyProxy
@@ -257,10 +260,13 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
             stored.status = status;
         } else {
             require(recordId <= counts.records, "record does not exist");
+            // Only a record the registry stored has versions past the first.
+            require(index == 1 || index <= _latestIndex[registryId][recordId], "record does not exist");
             _checkPermission(msg.sender, registryId, "");
             bytes32 content = keccak256(bytes(status));
             // Numbered, so a client with every change up to the count knows none is missing.
             change = ++counts.statuses;
+            _lastStatusChange[registryId][recordId][index] = change;
             _tree.append(
                 keccak256(
                     abi.encode(STATUS_LEAF, registryId, change, recordId, index, msg.sender, block.timestamp, content)
@@ -371,6 +377,16 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
     /// @inheritdoc IAnchoring
     function mmrState() external view onlyProxy returns (uint64 leafCount, bytes32[] memory peaks, bytes32 root) {
         return _tree.state();
+    }
+
+    /// @inheritdoc IAnchoring
+    function lastStatusChange(uint64 registryId, uint64 recordId, uint64 index)
+        external
+        view
+        onlyProxy
+        returns (uint64)
+    {
+        return _lastStatusChange[registryId][recordId][index];
     }
 
     /// @inheritdoc IAnchoring

@@ -55,6 +55,7 @@ contract SelectorsTest is Test {
         assertEq(IAnchoring.registryMode.selector, bytes4(0x57cae655), "registryMode");
         assertEq(IAnchoring.latest.selector, bytes4(0x3d3c3e15), "latest");
         assertEq(IAnchoring.mmrState.selector, bytes4(0x222861d4), "mmrState");
+        assertEq(IAnchoring.lastStatusChange.selector, bytes4(0x750b381b), "lastStatusChange");
         assertEq(
             IAnchoring.RecordData.selector,
             bytes32(0xe503b761f2b280b28df232e818b8bdf37230b1bdcf30a426293b648d14e325f7),

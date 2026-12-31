@@ -206,19 +206,45 @@ contract ModesTest is AnchoringFixture, PinnedBuild {
         _as(alice);
         assertEq(anchoring.addRecord(_record(EVENTS, CHECKSUM)), 3);
 
-        // A version from before, which the registry no longer tells from one it never had.
+        // A version from before the registry left stored mode.
         vm.expectEmit(address(anchoring));
         emit IAnchoring.UpdateRecordStatus(alice, EVENTS, 1, 2, "Superseded");
         vm.expectEmit(address(anchoring));
         emit IAnchoring.StatusChange(EVENTS, 1);
         _as(alice);
         anchoring.updateRecordStatus(EVENTS, 1, 2, "Superseded");
-        _as(alice);
-        vm.expectRevert("record does not exist");
-        anchoring.updateRecordStatus(EVENTS, 4, 1, "Revoked");
+        // No record has the id, the stored one has two versions, and one anchored since has one.
+        uint64[2][3] memory missing = [[uint64(4), 1], [uint64(1), 3], [uint64(2), 2]];
+        for (uint256 i = 0; i < missing.length; i++) {
+            _as(alice);
+            vm.expectRevert("record does not exist");
+            anchoring.updateRecordStatus(EVENTS, missing[i][0], missing[i][1], "Revoked");
+        }
 
         bytes32 counts = vm.load(address(anchoring), keccak256(abi.encode(uint256(EVENTS), uint256(5))));
         assertEq(uint256(counts), 3 | 1 << 64 | 2 << 128, "records, status changes, mode");
+    }
+
+    /// One read names the leaf that holds a version's status now. A stored status needs none.
+    function test_a_version_names_its_last_status_change() public {
+        _add(EVENTS, CHECKSUM);
+        assertEq(anchoring.lastStatusChange(EVENTS, 2, 1), 0, "as anchored");
+
+        uint64[2][3] memory changed = [[uint64(1), 2], [uint64(2), 1], [uint64(1), 2]];
+        for (uint256 i = 0; i < changed.length; i++) {
+            _as(alice);
+            anchoring.updateRecordStatus(EVENTS, changed[i][0], changed[i][1], "Disputed");
+        }
+        assertEq(anchoring.lastStatusChange(EVENTS, 1, 2), 3);
+        assertEq(anchoring.lastStatusChange(EVENTS, 2, 1), 2);
+        assertEq(anchoring.lastStatusChange(EVENTS, 1, 1), 0, "the record's other version");
+
+        for (uint64 id = STORED; id <= COMPACT; id++) {
+            _as(alice);
+            anchoring.updateRecordStatus(id, 1, 2, "Revoked");
+        }
+        assertEq(anchoring.lastStatusChange(COMPACT, 1, 2), 1);
+        assertEq(anchoring.lastStatusChange(STORED, 1, 2), 0, "its status is in storage");
     }
 
     /// A record's role anchors its checksum in any mode, and sets a status only where the
@@ -345,7 +371,8 @@ contract ModesTest is AnchoringFixture, PinnedBuild {
     }
 
     /// The registry's counts, the leaf count and a peak; a compact registry's word for the
-    /// checksum too. A stored record is the thirteen slots it always was.
+    /// checksum too, and a status change its version's last change. A stored record is the
+    /// thirteen slots it always was.
     function test_what_a_record_and_a_status_change_write_in_each_mode() public {
         _add(EVENTS, "a");
         assertEq(_writes(EVENTS, "b"), 3);
@@ -355,7 +382,7 @@ contract ModesTest is AnchoringFixture, PinnedBuild {
         vm.record();
         _as(alice);
         anchoring.updateRecordStatus(EVENTS, 2, 1, "Revoked");
-        assertEq(_written(), 3);
+        assertEq(_written(), 4);
     }
 
     function _writes(uint64 registryId, string memory checksum) private returns (uint256) {

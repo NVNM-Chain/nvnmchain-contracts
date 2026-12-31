@@ -128,8 +128,13 @@ interface IAnchoring {
     ///      `change` the number in `StatusChange`, counted in the registry from 1. No single proof
     ///      shows that a leaf does not exist: for that a client needs every leaf of the registry,
     ///      up to the counts its word of `_recordCount` holds. Ids the registry stored count there
-    ///      too and have no leaf.
+    ///      too and have no leaf. A later status change of a version is the exception, which
+    ///      `lastStatusChange` rules out.
     function mmrState() external view returns (uint64 leafCount, bytes32[] memory peaks, bytes32 root);
+
+    /// @notice The number of the last status change of a record's version, whose leaf holds the
+    ///         status it has now; zero if it has had none since its registry left `Mode.Stored`.
+    function lastStatusChange(uint64 registryId, uint64 recordId, uint64 index) external view returns (uint64 change);
 
     /// @notice With no filter a page can end short or empty with `nextKey` set: send it back, with
     ///         offset 0, until it comes back empty. Records added behind the cursor are missed.

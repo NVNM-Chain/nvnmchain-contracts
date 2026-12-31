@@ -22,6 +22,7 @@ contract StorageLayoutTest is AnchoringFixture {
     uint256 internal constant REGISTRIES_BY_NAME = 10;
     uint256 internal constant TREE = 12; // the leaf count and the first leaf's block, then the peaks by height
     uint256 internal constant LATEST = 77;
+    uint256 internal constant LAST_STATUS_CHANGE = 78;
 
     string internal constant CHECKSUM = "1 C.C.A. 144";
 
@@ -100,7 +101,7 @@ contract StorageLayoutTest is AnchoringFixture {
 
     /// Three nested mappings: one hash per level, outermost first.
     function test_a_record_is_seven_slots_from_three_nested_hashes() public view {
-        uint256 base = _recordBase(registryId, recordId, 1);
+        uint256 base = _versionSlot(RECORDS, registryId, recordId, 1);
 
         assertEq(_string(base + 0), URI, "uri, which spills out of its slot");
         assertEq(_string(base + 1), CHECKSUM, "checksum");
@@ -115,6 +116,15 @@ contract StorageLayoutTest is AnchoringFixture {
         assertEq(uint64(packed >> 64), 1, "index at offset 8");
         assertEq(uint8(packed >> 128), 1, "isLatest at offset 16");
         assertEq(uint64(packed >> 136), registryId, "registryId at offset 17");
+    }
+
+    /// Nested as a record is.
+    function test_a_versions_last_status_change_is_one_word() public {
+        _as(alice);
+        anchoring.setMode(registryId, IAnchoring.Mode.Events);
+        _as(alice);
+        anchoring.updateRecordStatus(registryId, recordId, 1, "Revoked");
+        assertEq(uint256(_at(_versionSlot(LAST_STATUS_CHANGE, registryId, recordId, 1))), 1);
     }
 
     /// A string key is hashed as its bytes, unpadded, unlike every other key.
@@ -173,8 +183,8 @@ contract StorageLayoutTest is AnchoringFixture {
         return vm.load(address(anchoring), bytes32(slot));
     }
 
-    function _recordBase(uint64 registry, uint64 record, uint64 index) private pure returns (uint256) {
-        uint256 byRegistry = uint256(keccak256(abi.encode(uint256(registry), RECORDS)));
+    function _versionSlot(uint256 map, uint64 registry, uint64 record, uint64 index) private pure returns (uint256) {
+        uint256 byRegistry = uint256(keccak256(abi.encode(uint256(registry), map)));
         uint256 byRecord = uint256(keccak256(abi.encode(uint256(record), byRegistry)));
         return uint256(keccak256(abi.encode(uint256(index), byRecord)));
     }

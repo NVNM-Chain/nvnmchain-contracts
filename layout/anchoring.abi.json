@@ -237,6 +237,35 @@
   },
   {
     "type": "function",
+    "name": "lastStatusChange",
+    "inputs": [
+      {
+        "name": "registryId",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "recordId",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "index",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "latest",
     "inputs": [
       {
