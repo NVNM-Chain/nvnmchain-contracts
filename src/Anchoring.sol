@@ -46,6 +46,10 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
     /// would get the first page back and could not tell.
     string internal constant OFFSET_ONLY = "pagination key not supported; page by offset";
 
+    /// Marks the registry in an unfiltered record page's cursor: the count beside it is the rest
+    /// of an offset. Unmarked, the count is a place in that registry. No registry id reaches it.
+    uint64 internal constant REST_OF_OFFSET = 1 << 63;
+
     /// What a leaf commits to; `IAnchoring.mmrState` spells out each.
     bytes32 internal constant RECORD_LEAF = "record";
     bytes32 internal constant STATUS_LEAF = "status";
@@ -648,6 +652,12 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
             registryId = uint64(bytes8(key[:8]));
             // forge-lint: disable-next-line(unsafe-typecast)
             skip = uint64(bytes8(key[8:]));
+            if (registryId & REST_OF_OFFSET != 0) {
+                registryId ^= REST_OF_OFFSET;
+            } else if (_recordCount[registryId].mode != Mode.Stored) {
+                // A place in a registry that has left `Mode.Stored` since counts nothing in the next.
+                skip = 0;
+            }
         }
         uint64 registryCount = _registryCount;
 
@@ -669,6 +679,8 @@ contract Anchoring is IAnchoring, AnchoringRBAC, UUPSUpgradeable {
             mstore(out, n)
         }
         if (registryId <= registryCount) {
+            // A page that found nothing was still passing records for an offset.
+            if (n == 0 && skip != 0) registryId |= REST_OF_OFFSET;
             page.nextKey = abi.encodePacked(registryId, skip);
         }
     }

@@ -111,6 +111,59 @@ contract ModesTest is AnchoringFixture, PinnedBuild {
         assertEq(registries.length, 3);
     }
 
+    /// A walk of every record, one a page, that a registry leaves part-way.
+    function test_a_cursor_in_a_registry_that_left_stored_starts_the_next() public {
+        for (uint64 id = 4; id <= 5; id++) {
+            _as(alice);
+            anchoring.addRegistry("us-ca9", "Ninth Circuit", "{}");
+            _add(id, "a");
+            _add(id, "b");
+        }
+        IAnchoring.PageRequest memory page = _page(0, 1);
+        IAnchoring.Record[] memory got;
+        IAnchoring.PageResponse memory next;
+        for (uint64 registryId = 1; registryId <= 4; registryId += 3) {
+            (got, next) = anchoring.records(0, "", 0, 0, page);
+            assertEq(got[0].registryId, registryId);
+            assertEq(got[0].recordId, 1);
+            page.key = next.nextKey;
+        }
+
+        _as(alice);
+        anchoring.setMode(4, IAnchoring.Mode.Events);
+        (got,) = anchoring.records(0, "", 0, 0, page);
+        assertEq(got[0].registryId, 5);
+        assertEq(got[0].checksum, "a", "the first record of the next registry");
+    }
+
+    /// An offset that outlasts one page's scan goes on from the cursor, whatever its registry keeps.
+    function test_the_rest_of_an_offset_goes_on_past_a_registry_that_left_stored() public {
+        for (uint64 id = 4; id <= 202; id++) {
+            _as(alice);
+            anchoring.addRegistry("us-ca9", "Ninth Circuit", "{}");
+        }
+        _as(alice);
+        anchoring.setMode(201, IAnchoring.Mode.Events);
+        _add(202, "a");
+        _add(202, "b");
+
+        // The offset passes registry 1's record and (202, a). The first page reads up to registry 200.
+        (IAnchoring.Record[] memory got, IAnchoring.PageResponse memory next) =
+            anchoring.records(0, "", 0, 0, _page(2, 1));
+        assertEq(got.length, 0);
+        IAnchoring.PageRequest memory page = _page(0, 1);
+        page.key = next.nextKey;
+        (got,) = anchoring.records(0, "", 0, 0, page);
+        assertEq(got[0].checksum, "b");
+
+        // An offset with the mark's bit is past every record, on the next page too.
+        (got, next) = anchoring.records(0, "", 0, 0, _page((1 << 63) + 1, 1));
+        assertEq(got.length, 0);
+        page.key = next.nextKey;
+        (got,) = anchoring.records(0, "", 0, 0, page);
+        assertEq(got.length, 0);
+    }
+
     /// Ids go on from the stored ones, and the word that counts them holds the rest.
     function test_a_registry_that_left_stored_numbers_every_call_and_status_change() public {
         vm.expectEmit(address(anchoring));
